@@ -1,0 +1,71 @@
+<!doctype html><html lang=tr><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1"><title>Abonelik Tuzağı Dedektörü</title>
+<style>
+*{box-sizing:border-box}body{background:#f1f5f6;color:#132e37;font:15px/1.55 system-ui;margin:0}main{max-width:1100px;margin:auto;padding:4vw}header,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}header{border-bottom:1px solid #cddcdd;padding-bottom:18px}h1{font-size:clamp(21px,3vw,30px);letter-spacing:-1px;margin:0}h2{font-size:20px;margin:0}small{font-weight:650;color:#14645a;background:#def3ea;padding:6px 11px;border-radius:8px}section{display:grid;grid-template-columns:1.15fr 1fr;gap:20px;margin:22px 0}article{background:white;border:1px solid #dce6e6;border-radius:20px;padding:24px;min-width:0}p{color:#49626b}button,select,textarea{font:inherit;border-radius:10px;border:1px solid #ccdbdc;padding:10px;background:white;color:inherit;max-width:100%}textarea{width:100%;margin:18px 0 10px;min-height:300px;resize:vertical;line-height:1.75;padding:16px;background:#fafcfd}button{cursor:pointer;background:#086354;color:white;font-weight:bold;width:100%;padding:14px}button:hover{background:#06463c}output{font-size:25px;font-weight:750;color:#9b430c}blockquote{margin:6px 0;color:#455e67;overflow-wrap:anywhere}aside{border-top:1px solid #dce6e6;padding:13px 0}em{font-size:13px;font-style:normal;color:#914200;background:#fff2db;padding:3px 8px;border-radius:6px}footer{color:#74430b;font-weight:600}progress{width:100%;accent-color:#ba570f} @media(max-width:780px){section{grid-template-columns:1fr}textarea{min-height:220px}}
+</style><main>
+<header><h1>Abonelik Tuzağı Dedektörü</h1><small>Yerel demo · Gemini kapalı</small></header>
+<p>Bir örnek seç veya kendi metnini yapıştır. Bu demo beş risk türünü sınırlı anahtar kelimelerle arar. Metin cihazından çıkmaz.</p>
+<section><article><nav><h2>Üyelik koşulları</h2><select aria-label="Örnek seç"><option>Deneme üyeliği</option><option>Beş riskli sözleşme</option><option>Tek seferlik ödeme</option><option>Kendi metnim</option></select></nav>
+<textarea aria-label="Sözleşme metni" placeholder="Koşulları buraya yapıştır…"></textarea>
+<button>Metni tara →</button></article>
+<article id="results" aria-live="polite"><div class="row"><h2>Risk raporu</h2><output></output></div><progress max="100" value="0"></progress><p id="summary"></p><div id="cards"></div></article></section><footer>Hukuki tavsiye değildir. Düşük puan, sözleşmenin risksiz olduğunu göstermez.</footer></main><script type=module>
+export const labels = {
+ renewal:'Otomatik yenileme', cancellation:'Zor iptal', refund:'İade yok',
+ price:'Tek taraflı fiyat artışı', trial:'Ücretliye dönen deneme'
+}
+const kinds=Object.keys(labels)
+export const schema={type:'object',required:['items'],properties:{items:{
+ type:'array',items:{type:'object',required:['kind','quote','certain'],properties:{
+ kind:{type:'string',enum:kinds},quote:{type:'string'},certain:{type:'boolean'}
+ }}
+}}}
+const exact=(x,keys)=>x && typeof x==='object' && !Array.isArray(x) &&
+ Object.keys(x).length===keys.length && keys.every(k=>Object.hasOwn(x,k))
+export function report(raw,page){
+ let response
+ try {response=JSON.parse(raw)} catch {throw Error('Geçersiz JSON')}
+ const valid=x=>exact(x,['kind','quote','certain']) && kinds.includes(x.kind)
+ && typeof x.certain==='boolean' && typeof x.quote==='string'
+ && x.quote.trim().length>=6 && x.quote.length<=600
+ if(!exact(response,['items']) || !Array.isArray(response.items) ||
+ response.items.length>50 || !response.items.every(valid)) throw Error('JSON şeması hatalı')
+ const found=new Map()
+ for(const item of response.items){
+ if(!page.includes(item.quote)) continue
+ if(!found.has(item.kind)||(!found.get(item.kind).certain && item.certain)) found.set(item.kind,item)
+ }
+ const items=[...found.values()]
+ return {items,score:20*items.filter(x=>x.certain).length}
+}
+const examples=[
+'İlk 7 gün ücretsizdir. Deneme süresi sonunda üyelik ücretli plana geçer.\n\nAbonelik her ay otomatik yenilenir.\n\nİptal için ek işlem gerekebilir.',
+'Deneme bittikten sonra ücretli üyelik başlar.\n\nPaket her ay otomatik olarak yenilenir.\n\nİptal yalnızca telefon ile yapılır.\n\nÖdenen ücret iade edilmez.\n\nŞirket fiyatı tek taraflı olarak artırabilir.',
+'Bu ürün tek ödemeyle satın alınır. Abonelik otomatik yenilenmez. İade mümkündür.','']
+const $=s=>document.querySelector(s), input=$('textarea'),select=$('select')
+const rules=[/otomatik (?:olarak )?yenilen(ir|ece|mekte)|automatically renew/i,/yalnızca telefon|sadece telefon|iptal (?:ücreti|cezası)|ek işlem gerekebilir/i,/iade (?:edilmez|yok|yapılmaz)|non-refundable/i,/fiyat.*(?:artırabilir|arttırabilir|değiştirebilir)/i,/deneme.*(?:ücretli|ücret alınır|ücretlendirilir)/i]
+function scan(){
+ const page=input.value
+ const items=[]
+ for(const quote of page.match(/[^.!?\n]+[.!?]?/g)||[]){
+ const line=quote.trim()
+ if(line.length<6||line.length>600)continue
+ rules.forEach((re,i)=>{if(re.test(line))items.push({kind:Object.keys(labels)[i],quote:line,certain:!line.includes('gerekebilir')})})
+ }
+ const result=report(JSON.stringify({items}),page)
+ $('output').textContent=page.trim()?result.score+' / 100':'—'
+ $('progress').value=result.score
+ $('#summary').textContent=!page.trim()?'Taramak için metin gir.':result.items.length?'Her kesin kategori 20 puan. Belirsiz bulgular puana eklenmez.':'Eşleşme bulunamadı. Metni ayrıca kontrol et.'
+ $('#cards').replaceChildren()
+ for(const item of result.items){
+ const card=document.createElement('aside')
+ card.innerHTML='<div class="row"><b></b><em></em></div><blockquote></blockquote>'
+ card.querySelector('b').textContent=labels[item.kind]
+ card.querySelector('em').textContent=item.certain?'+20 puan':'Belirsiz, kendin oku'
+ card.querySelector('blockquote').textContent=item.quote
+ $('#cards').append(card)
+ }
+}
+select.onchange=()=>{input.value=examples[select.selectedIndex];scan();if(!input.value)input.focus()}
+input.oninput=()=>{select.selectedIndex=3;$('#cards').replaceChildren();$('output').textContent='—';$('progress').value=0;$('#summary').textContent='Metin değişti. Yeniden tara.'}
+$('button').onclick=()=>{scan();$('#results').scrollIntoView({block:'nearest'})}
+select.onchange()
+</script></html>

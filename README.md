@@ -13,3 +13,7 @@ Gemini Flash çıktısı yerelde alan, tür, uzunluk ve kategori açısından ko
 - `node tests/eval.mjs` çevrimdışı kontrol tablosunu üretir. Kaynaklar [EVAL.md](EVAL.md) içinde. Beş kesit test kodunda yer alır. Bu kurallar uzantıda kullanılmaz.
 - Yerel terminalde GEMINI_API_KEY tanımlandıktan sonra `node tests/eval.mjs --live > GEMINI.md` aynı kesitleri canlı modelle ölçer. Anahtarı dosyaya veya Git’e ekleme.
 - Gizli talimat örneğini Chrome’da denemek için proje dizininden `python3 -m http.server 8080 --bind 127.0.0.1 --directory tests` çalıştır ve http://127.0.0.1:8080/trap.html adresini aç.
+
+## Etkileşimli önizleme
+
+`demo/index.html` dosyasını tarayıcıda aç. Üç örnekten birini seç veya kendi metnini girip **Metni tara** düğmesine bas. Bu bağımsız önizleme, Gemini çağrısı yapmadan sınırlı anahtar kelimelerle çalışır. EVAL.md ölçümünde kullanılan kurallardan farklıdır.
